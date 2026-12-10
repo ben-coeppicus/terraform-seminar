@@ -15,15 +15,9 @@ variable "vms" {
 }
 
 variable "network_ip_range" {
-  description = "IP range shared by the private networks."
+  description = "Address pool split into non-overlapping /24 ranges for private networks."
   type        = string
-  default     = "10.0.1.0/24"
-}
-
-variable "network_subnet_cidr" {
-  description = "Subnet CIDR created in each private network."
-  type        = string
-  default     = "10.0.1.0/24"
+  default     = "10.0.0.0/16"
 }
 
 variable "network_zone" {

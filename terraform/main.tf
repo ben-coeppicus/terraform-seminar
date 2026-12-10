@@ -18,9 +18,14 @@ resource "hcloud_server" "vm" {
 }
 
 locals {
-  private_network_names = toset(flatten([
+  private_network_names = sort(tolist(toset(flatten([
     for vm in var.vms : vm.network
-  ]))
+  ]))))
+
+  private_network_cidrs = {
+    for index, network_name in local.private_network_names :
+    network_name => cidrsubnet(var.network_ip_range, 8, index)
+  }
 
   vm_network_attachments = flatten([
     for vm in var.vms : [
@@ -37,7 +42,7 @@ resource "hcloud_network" "private" {
   for_each = local.private_network_names
 
   name     = each.key
-  ip_range = var.network_ip_range
+  ip_range = local.private_network_cidrs[each.key]
 }
 
 resource "hcloud_network_subnet" "private" {
@@ -46,7 +51,7 @@ resource "hcloud_network_subnet" "private" {
   network_id   = each.value.id
   type         = "cloud"
   network_zone = var.network_zone
-  ip_range     = var.network_subnet_cidr
+  ip_range     = local.private_network_cidrs[each.key]
 }
 
 resource "hcloud_server_network" "private" {
