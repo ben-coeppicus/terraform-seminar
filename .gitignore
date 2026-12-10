@@ -1,0 +1,29 @@
+# Terraform runtime state and caches
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+*.tfplan
+
+# Terraform variable files may contain secrets
+*.tfvars
+*.tfvars.json
+!example.tfvars
+!example.tfvars.json
+!*.example.tfvars
+!*.example.tfvars.json
+
+# Terraform CLI and local override files
+.terraformrc
+terraform.rc
+*_override.tf
+*_override.tf.json
+
+# Local editor and OS files
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
