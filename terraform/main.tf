@@ -39,7 +39,7 @@ locals {
 }
 
 resource "hcloud_network" "private" {
-  for_each = local.private_network_names
+  for_each = toset(local.private_network_names)
 
   name     = each.key
   ip_range = local.private_network_cidrs[each.key]
