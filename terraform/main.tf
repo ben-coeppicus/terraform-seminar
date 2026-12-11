@@ -1,67 +1,86 @@
-resource "hcloud_ssh_key" "main" {
-  name       = "felix-w"
-  public_key = file(pathexpand("~/.ssh/id_ed25519.pub"))
+moved {
+  from = hcloud_ssh_key.main
+  to   = module.servers.hcloud_ssh_key.main
 }
 
-resource "hcloud_server" "vm" {
-  for_each    = { for vm in var.vms : vm.name => vm }
-  name        = each.value.name
-  server_type = each.value.server_type
-  image       = each.value.image
-  location    = "nbg1"
-  ssh_keys    = [hcloud_ssh_key.main.id]
-
-  public_net {
-    ipv4_enabled = true
-    ipv6_enabled = true
-  }
+moved {
+  from = hcloud_server.vm["frontend"]
+  to   = module.servers.hcloud_server.vm["frontend"]
 }
 
-locals {
-  private_network_names = sort(tolist(toset(flatten([
-    for vm in var.vms : vm.network
-  ]))))
-
-  private_network_cidrs = {
-    for index, network_name in local.private_network_names :
-    network_name => cidrsubnet(var.network_ip_range, 8, index)
-  }
-
-  vm_network_attachments = flatten([
-    for vm in var.vms : [
-      for network_name in vm.network : {
-        key          = "${vm.name}/${network_name}"
-        vm_name      = vm.name
-        network_name = network_name
-      }
-    ]
-  ])
+moved {
+  from = hcloud_server.vm["backend"]
+  to   = module.servers.hcloud_server.vm["backend"]
 }
 
-resource "hcloud_network" "private" {
-  for_each = toset(local.private_network_names)
-
-  name     = each.key
-  ip_range = local.private_network_cidrs[each.key]
+moved {
+  from = hcloud_server.vm["database"]
+  to   = module.servers.hcloud_server.vm["database"]
 }
 
-resource "hcloud_network_subnet" "private" {
-  for_each = hcloud_network.private
-
-  network_id   = each.value.id
-  type         = "cloud"
-  network_zone = var.network_zone
-  ip_range     = local.private_network_cidrs[each.key]
+moved {
+  from = hcloud_network.private["edge"]
+  to   = module.network.hcloud_network.private["edge"]
 }
 
-resource "hcloud_server_network" "private" {
-  for_each = {
-    for attachment in local.vm_network_attachments :
-    attachment.key => attachment
-  }
+moved {
+  from = hcloud_network.private["data"]
+  to   = module.network.hcloud_network.private["data"]
+}
 
-  server_id  = hcloud_server.vm[each.value.vm_name].id
-  network_id = hcloud_network.private[each.value.network_name].id
+moved {
+  from = hcloud_network_subnet.private["edge"]
+  to   = module.network.hcloud_network_subnet.private["edge"]
+}
 
-  depends_on = [hcloud_network_subnet.private]
+moved {
+  from = hcloud_network_subnet.private["data"]
+  to   = module.network.hcloud_network_subnet.private["data"]
+}
+
+moved {
+  from = hcloud_server_network.private["frontend/edge"]
+  to   = module.servers.hcloud_server_network.private["frontend/edge"]
+}
+
+moved {
+  from = hcloud_server_network.private["backend/edge"]
+  to   = module.servers.hcloud_server_network.private["backend/edge"]
+}
+
+moved {
+  from = hcloud_server_network.private["backend/data"]
+  to   = module.servers.hcloud_server_network.private["backend/data"]
+}
+
+moved {
+  from = hcloud_server_network.private["database/data"]
+  to   = module.servers.hcloud_server_network.private["database/data"]
+}
+
+module "network" {
+  source = "./modules/network"
+
+  vms              = var.vms
+  network_ip_range = var.network_ip_range
+  network_zone     = var.network_zone
+}
+
+module "firewall" {
+  source = "./modules/firewall"
+
+  vms               = var.vms
+  ssh_allowed_cidrs = var.ssh_allowed_cidrs
+  backend_port      = var.backend_port
+  database_port     = var.database_port
+  network_cidrs     = module.network.network_cidrs
+}
+
+module "servers" {
+  source = "./modules/servers"
+
+  vms                 = var.vms
+  ssh_public_key_path = var.ssh_public_key_path
+  firewall_ids        = module.firewall.firewall_ids
+  network_ids         = module.network.network_ids
 }
